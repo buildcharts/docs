@@ -1,0 +1,59 @@
+---
+title: "MavenAuthenticate@v1"
+description: "Authenticate private Maven feeds in Docker builds."
+---
+
+This plugin obtains credentials from the environment or the Azure Artifacts Credential Provider. It writes an authenticated Maven `settings.xml` as a BuildKit secret. The corresponding Azure Pipelines task is [MavenAuthenticate@0](https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/maven-authenticate-v0?view=azure-pipelines).
+
+## Usage
+
+```yaml
+plugins:
+  - MavenAuthenticate@v1
+```
+
+Run `buildcharts generate` before `docker buildx bake`. Mount the secret when resolving dependencies.
+
+```dockerfile
+WORKDIR /app
+COPY pom.xml ./
+RUN --mount=type=secret,id=settings.xml,target=/root/.m2/settings.xml,required=true \
+    mvn --batch-mode dependency:go-offline
+```
+
+The Java charts already mount this secret for Maven.
+
+## What it does
+
+- Reads Azure Artifacts feeds from the top-level `<repositories>` in `pom.xml`. Set `MAVEN_AUTHENTICATE_POM_FILE` to read a different POM.
+- Uses endpoint credentials from the environment, otherwise an environment token, otherwise the Azure Artifacts Credential Provider.
+- Uses repository IDs as server IDs in the generated settings. It preserves existing settings, including proxies and mirrors, from `.mvn/settings.xml` or the file selected by `MAVEN_AUTHENTICATE_WORKING_FILE`.
+- Writes `.buildcharts/secrets/settings.xml` and adds the `settings.xml` secret to the generated Bake file.
+
+## Environment variables
+
+- `MAVEN_AUTHENTICATE_POM_FILE`
+- `MAVEN_AUTHENTICATE_WORKING_FILE`
+- `MAVEN_AUTHENTICATE_HELPER_VERSION`
+- `ARTIFACTS_CREDENTIALPROVIDER_EXTERNAL_FEED_ENDPOINTS`
+- `ARTIFACTS_CREDENTIALPROVIDER_FEED_ENDPOINTS`
+- `ARTIFACTS_CREDENTIALPROVIDER_ACCESSTOKEN`
+- `AZURE_ARTIFACTS_ENV_ACCESS_TOKEN`
+- `SYSTEM_ACCESSTOKEN`
+- `VSS_NUGET_ACCESSTOKEN` (legacy)
+- `VSS_NUGET_EXTERNAL_FEED_ENDPOINTS` (legacy)
+
+<Note>
+  `ARTIFACTS_CREDENTIALPROVIDER_*` is the preferred prefix. The older `VSS_NUGET_*` variables are legacy names kept for compatibility. See the [Artifacts Credential Provider environment variables](https://github.com/microsoft/artifacts-credprovider#environment-variables).
+</Note>
+
+## Notes
+
+- The plugin authenticates Azure Artifacts Maven feeds on `pkgs.dev.azure.com` and `pkgs.visualstudio.com`.
+- If the POM has no matching feeds, the plugin skips credential discovery. It can still mount an existing Maven settings file as a secret.
+
+## Read more
+
+- [Azure DevOps MavenAuthenticate@0](https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/maven-authenticate-v0?view=azure-pipelines)
+- [Connect Maven to Azure Artifacts](https://learn.microsoft.com/en-us/azure/devops/artifacts/maven/project-setup-maven)
+- [Microsoft Artifacts Credential Provider](https://github.com/microsoft/artifacts-credprovider)
