@@ -25,7 +25,7 @@ The Java charts already mount this secret for Maven.
 
 ## What it does
 
-- Reads Azure Artifacts feeds from the top-level `<repositories>` in `pom.xml`. Set `MAVEN_AUTHENTICATE_POM_FILE` to read a different POM.
+- Reads Azure Artifacts feeds from the top-level `<repositories>` in `pom.xml`.
 - Uses endpoint credentials from the environment, otherwise an environment token, otherwise the Azure Artifacts Credential Provider.
 - Uses repository IDs as server IDs in the generated settings. It preserves existing settings, including proxies and mirrors, from `.mvn/settings.xml` or the file selected by `MAVEN_AUTHENTICATE_WORKING_FILE`.
 - Writes `.buildcharts/secrets/settings.xml` and adds the `settings.xml` secret to the generated Bake file.
