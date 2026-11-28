@@ -49,7 +49,7 @@ The Java charts already mount this secret for Maven.
 
 ## Notes
 
-- The plugin authenticates Azure Artifacts Maven feeds on `pkgs.dev.azure.com` and `pkgs.visualstudio.com`.
+- The plugin only authenticates Azure DevOps-hosted Maven feeds.
 - If the POM has no matching feeds, the plugin skips credential discovery. It can still mount an existing Maven settings file as a secret.
 
 ## Read more
