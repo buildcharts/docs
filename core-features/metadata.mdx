@@ -171,6 +171,7 @@ Each target can define these supported options under `with`.
 | `contexts`   | Adds Docker Bake named contexts                        |
 | `tags`       | Sets Bake tags for the generated target                |
 | `dockerfile` | Overrides the default chart Dockerfile path            |
+| `secrets`    | Makes BuildKit secrets available to this target        |
 | `allow`      | Sets BuildKit entitlements such as `network.host`      |
 | `args`       | Adds per-target build args                             |
 
@@ -181,6 +182,44 @@ Notes:
 - `args` values can be strings or arrays
 - Array values are emitted as comma-separated strings in the generated HCL
 - If you omit `dockerfile`, BuildCharts uses `./.buildcharts/<chart-name>/Dockerfile`
+
+### Mount a build secret
+
+List Bake secret descriptors under `with.secrets`. Use `env` for a variable in the environment of the Bake process or `src` for a file on the build agent. For example, `type=file,id=license,src=.secrets/license` makes the file available as `/run/secrets/license` in a step that mounts `id=license`. Keep secret files out of the Docker build context with `.dockerignore`.
+
+To pass registry credentials to Testcontainers, configure a secret CI variable containing the Docker auth JSON. In Azure Pipelines, map that variable to the step that runs Bake after `buildcharts generate`.
+
+```yaml
+- bash: docker buildx bake -f .buildcharts/docker-bake.hcl test
+  env:
+    DOCKER_AUTH_CONFIG: $(registryAuthJson)
+```
+
+In `build.yml`, declare the source on the integration test target.
+
+```yaml
+targets:
+  App.sln: build
+  tests/IntegrationTests/IntegrationTests.csproj:
+    type: test
+    with:
+      dockerfile: Dockerfile.test
+      secrets:
+        - type=env,id=docker_auth,env=DOCKER_AUTH_CONFIG
+```
+
+In the test stage of `Dockerfile.test`, add the mount to the `RUN` instruction that starts the suite.
+
+```dockerfile
+ARG BUILDCHARTS_SRC
+RUN --mount=type=secret,id=docker_auth,env=DOCKER_AUTH_CONFIG,required=true \
+    --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+    dotnet test "/src/$BUILDCHARTS_SRC" --no-build --configuration Release
+```
+
+The test process and its children can read `DOCKER_AUTH_CONFIG` for that instruction. Mount the secret again in any other `RUN` that needs it. Keep the credential in the CI secret store and put only its source name in `build.yml`.
+
+BuildCharts skips malformed entries and binds the valid secrets on the target. Targets inherit authentication plugin secrets. If a target declares the same ID, Bake uses the target's source for that target. Within one target's list, the last valid entry for an ID wins.
 
 ## Alias resolution
 
