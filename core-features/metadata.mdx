@@ -219,7 +219,7 @@ RUN --mount=type=secret,id=docker_auth,env=DOCKER_AUTH_CONFIG,required=true \
 
 The test process and its children can read `DOCKER_AUTH_CONFIG` for that instruction. Mount the secret again in any other `RUN` that needs it. Keep the credential in the CI secret store and put only its source name in `build.yml`.
 
-Targets inherit authentication plugin secrets. If a target declares the same ID, Bake uses the target's source for that target. Within one target's list, the last entry for an ID wins.
+BuildCharts skips malformed entries and binds the valid secrets on the target. Targets inherit authentication plugin secrets. If a target declares the same ID, Bake uses the target's source for that target. Within one target's list, the last valid entry for an ID wins.
 
 ## Alias resolution
 
